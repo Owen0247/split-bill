@@ -62,6 +62,21 @@
   table { width: 100%; border-collapse: collapse; }
   th, td { padding: 8px 4px; text-align: right; border-bottom: 1px solid #ccc; }
   th:first-child, td:first-child { text-align: left; }
+  td { vertical-align: top; }
+  td:last-child { white-space: nowrap; }
+  .small { color: #555; font-size: 14px; }
+  .total td { font-weight: bold; border-bottom: none; }
+
+  /* 螢幕夠寬（例如電腦）時，結果和明細左右並排；手機則是上下排列 */
+  @media (min-width: 940px) {
+    #result {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 48px;
+      width: 900px;
+      margin-left: calc(50% - 450px);
+    }
+  }
 </style>
 </head>
 
@@ -389,13 +404,80 @@ function checkExpenses() {
     }
     if (expense.sharers.length === 0) throw new Error(`${place}還沒勾選幫誰付的。`);
 
-    return { payer: expense.payer, amount: Number(amountText), sharers: expense.sharers };
+    return {
+      item: item || "未命名項目",
+      payer: expense.payer,
+      amount: Number(amountText),
+      sharers: expense.sharers,
+    };
   });
 }
 
 // 把數字變成好讀的樣子，例如 1200 變成 1,200
 function format(number) {
   return number.toLocaleString("zh-TW");
+}
+
+// 畫出計算結果：誰要給誰，以及每個人的帳
+function drawResult(bill) {
+  const box = add(resultBox, "section");
+  add(box, "h2", "計算結果");
+
+  add(box, "h3", "誰要給誰");
+  if (bill.transfers.length === 0) {
+    add(box, "div", "大家都不用再給錢。");
+  } else {
+    const list = add(box, "ul");
+    for (const t of bill.transfers) {
+      add(list, "li", `${t.from} 給 ${t.to} ${format(t.amount)} 元`);
+    }
+  }
+
+  add(box, "h3", "每個人的帳");
+  const table = add(box, "table");
+  const head = add(table, "tr");
+  for (const title of ["人", "付了", "該分攤", "差額"]) add(head, "th", title);
+
+  for (const person of bill.summary) {
+    const diff = person.paid - person.share;
+    let diffText = "0";
+    if (diff > 0) diffText = `收 ${format(diff)}`;
+    if (diff < 0) diffText = `給 ${format(-diff)}`;
+
+    const row = add(table, "tr");
+    for (const text of [person.name, format(person.paid), format(person.share), diffText]) {
+      add(row, "td", text);
+    }
+  }
+}
+
+// 畫出花費明細：所有項目，以及全部加起來的總花費
+function drawDetails(people, expenses) {
+  const box = add(resultBox, "section");
+  add(box, "h2", "花費明細");
+
+  const table = add(box, "table");
+  const head = add(table, "tr");
+  add(head, "th", "項目");
+  add(head, "th", "金額");
+
+  let total = 0;
+  for (const expense of expenses) {
+    total += expense.amount;
+    const payer = people.find((person) => person.id === expense.payer);
+    const sharers = people.filter((person) => expense.sharers.includes(person.id));
+    const sharerNames = sharers.map((person) => person.name).join("、");
+
+    const row = add(table, "tr");
+    const itemCell = add(row, "td", expense.item);
+    add(itemCell, "div", `${payer.name} 付，${sharerNames} 分攤`).className = "small";
+    add(row, "td", `${format(expense.amount)} 元`);
+  }
+
+  const totalRow = add(table, "tr");
+  totalRow.className = "total";
+  add(totalRow, "td", "總花費");
+  add(totalRow, "td", `${format(total)} 元`);
 }
 
 function calculate() {
@@ -411,41 +493,8 @@ function calculate() {
     return;
   }
 
-  const bill = splitBill(people, expenses);
-  add(resultBox, "h2", "計算結果");
-
-  add(resultBox, "h3", "誰要給誰");
-  if (bill.transfers.length === 0) {
-    add(resultBox, "div", "大家都不用再給錢。");
-  } else {
-    const list = add(resultBox, "ul");
-    for (const t of bill.transfers) {
-      add(list, "li", `${t.from} 給 ${t.to} ${format(t.amount)} 元`);
-    }
-  }
-
-  add(resultBox, "h3", "每個人的帳");
-  const table = add(resultBox, "table");
-  const head = add(table, "tr");
-  for (const title of ["人", "付了", "該分攤", "差額"]) add(head, "th", title);
-
-  let total = 0;
-  for (const person of bill.summary) {
-    total += person.paid;
-    const diff = person.paid - person.share;
-    let diffText = "0";
-    if (diff > 0) diffText = `收 ${format(diff)}`;
-    if (diff < 0) diffText = `給 ${format(-diff)}`;
-
-    const row = add(table, "tr");
-    for (const text of [person.name, format(person.paid), format(person.share), diffText]) {
-      add(row, "td", text);
-    }
-  }
-  add(resultBox, "p", `總共花了 ${format(total)} 元。`);
-  if (bill.summary.some((person) => person.extra > 0)) {
-    add(resultBox, "p", "有些帳目除不盡，多出的幾元由分攤的人輪流多出 1 元。");
-  }
+  drawResult(splitBill(people, expenses));
+  drawDetails(people, expenses);
   resultBox.scrollIntoView({ block: "nearest" });
 }
 
