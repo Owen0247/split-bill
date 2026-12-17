@@ -67,6 +67,16 @@
   .small { color: #555; font-size: 14px; }
   .total td { font-weight: bold; border-bottom: none; }
 
+  .person {
+    margin-bottom: 12px;
+    padding: 12px;
+    border: 1px solid #ccc;
+    border-radius: 8px;
+  }
+  .person h3 { margin-top: 0; }
+  .answer { margin: 4px 0 0; font-weight: bold; }
+  ol { margin: 0; padding-left: 24px; }
+
   /* 螢幕夠寬（例如電腦）時，結果和明細左右並排；手機則是上下排列 */
   @media (min-width: 940px) {
     #result {
@@ -76,6 +86,9 @@
       width: 900px;
       margin-left: calc(50% - 450px);
     }
+    .explain { grid-column: 1 / -1; } /* 計算說明橫跨左右兩欄 */
+    .people-explain { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+    .person { margin-bottom: 0; }
   }
 </style>
 </head>
@@ -108,18 +121,21 @@
 
 // 計算分帳。
 // people 像這樣：[{ id: 1, name: "我" }, { id: 2, name: "A" }]
-// expenses 像這樣：[{ payer: 1, amount: 700, sharers: [2] }]
+// expenses 像這樣：[{ item: "高鐵票", payer: 1, amount: 700, sharers: [2] }]
 // payer 是付錢的人的 id，sharers 是要分攤的人的 id
 function splitBill(people, expenses) {
   // 每個人先從 0 開始。extra 記錄這個人多分攤過幾次 1 元
+  // paidItems 和 shareItems 記錄每一項的內容，之後用來寫計算說明
   const summary = people.map((person) => (
-    { id: person.id, name: person.name, paid: 0, share: 0, extra: 0 }
+    { id: person.id, name: person.name, paid: 0, share: 0, extra: 0, paidItems: [], shareItems: [] }
   ));
   const find = (id) => summary.find((person) => person.id === id);
 
   // 1. 一筆一筆加上「付了多少」和「該分攤多少」
   for (const expense of expenses) {
-    find(expense.payer).paid += expense.amount;
+    const buyer = find(expense.payer);
+    buyer.paid += expense.amount;
+    buyer.paidItems.push({ item: expense.item, amount: expense.amount });
 
     const sharers = expense.sharers.map(find);
     const base = Math.floor(expense.amount / sharers.length); // 捨去小數
@@ -128,11 +144,17 @@ function splitBill(people, expenses) {
     // 剩下的幾元，由目前多分攤最少次的人各多出 1 元，這樣會輪流
     sharers.sort((a, b) => a.extra - b.extra);
     sharers.forEach((person, index) => {
-      person.share += base;
-      if (index < left) {
-        person.share += 1;
-        person.extra += 1;
-      }
+      const hasExtra = index < left; // 這一項是不是要多出 1 元
+      const cost = hasExtra ? base + 1 : base;
+      person.share += cost;
+      if (hasExtra) person.extra += 1;
+      person.shareItems.push({
+        item: expense.item,
+        amount: expense.amount,
+        count: sharers.length,
+        cost: cost,
+        hasExtra: hasExtra,
+      });
     });
   }
 
@@ -154,7 +176,13 @@ function splitBill(people, expenses) {
     const receiver = receivers[0];
     const amount = Math.min(payer.amount, receiver.amount);
 
-    transfers.push({ from: payer.name, to: receiver.name, amount: amount });
+    transfers.push({
+      from: payer.name,
+      to: receiver.name,
+      amount: amount,
+      needToPay: payer.amount,         // 轉帳前，這個人還要給多少
+      needToReceive: receiver.amount,  // 轉帳前，對方還要收多少
+    });
     payer.amount -= amount;
     receiver.amount -= amount;
 
@@ -480,6 +508,64 @@ function drawDetails(people, expenses) {
   add(totalRow, "td", `${format(total)} 元`);
 }
 
+// 畫出計算說明：每個人的金額怎麼來，以及為什麼這樣轉帳
+function drawExplanation(bill) {
+  const box = add(resultBox, "section");
+  box.className = "explain";
+  add(box, "h2", "計算說明");
+
+  add(box, "h3", "第一步：算出每個人要收或要給多少");
+  const peopleList = add(box, "div");
+  peopleList.className = "people-explain";
+
+  for (const person of bill.summary) {
+    const card = add(peopleList, "div");
+    card.className = "person";
+    add(card, "h3", person.name);
+
+    add(card, "div", `付了 ${format(person.paid)} 元`);
+    const paidList = add(card, "ul");
+    for (const p of person.paidItems) {
+      add(paidList, "li", `${p.item}：${format(p.amount)} 元`);
+    }
+
+    add(card, "div", `該分攤 ${format(person.share)} 元`);
+    const shareList = add(card, "ul");
+    for (const s of person.shareItems) {
+      let text = `${s.item}：${format(s.cost)} 元`;
+      if (s.count > 1) text = `${s.item}：${format(s.amount)} ÷ ${s.count} 人 → ${format(s.cost)} 元`;
+      if (s.hasExtra) text += "（含除不盡的 1 元）";
+      add(shareList, "li", text);
+    }
+
+    // 用「付了」減「該分攤」，大的放前面，就不會出現負數
+    const diff = person.paid - person.share;
+    let answer = "付的和該分攤的一樣多，不用收也不用給";
+    if (diff > 0) {
+      answer = `付了 ${format(person.paid)} − 該分攤 ${format(person.share)} = 要收 ${format(diff)} 元`;
+    }
+    if (diff < 0) {
+      answer = `該分攤 ${format(person.share)} − 付了 ${format(person.paid)} = 要給 ${format(-diff)} 元`;
+    }
+    add(card, "p", answer).className = "answer";
+  }
+
+  if (bill.transfers.length === 0) return; // 不用轉帳就不用第二步
+
+  add(box, "h3", "第二步：安排誰給誰");
+  add(box, "p", "所有項目合在一起結清，每次由還要給最多的人，給還要收最多的人。所以收錢的人不一定是當初幫你付錢的人，但每個人收或給的總額不變。").className = "hint";
+  const steps = add(box, "ol");
+  for (const t of bill.transfers) {
+    const step = add(steps, "li", `${t.from} 給 ${t.to} ${format(t.amount)} 元`);
+    const payLeft = t.needToPay - t.amount;
+    const receiveLeft = t.needToReceive - t.amount;
+    const payText = payLeft === 0 ? `${t.from} 結清` : `${t.from} 還要給 ${format(payLeft)} 元`;
+    const receiveText = receiveLeft === 0 ? `${t.to} 結清` : `${t.to} 還要收 ${format(receiveLeft)} 元`;
+    add(step, "div", `轉帳前：${t.from} 要給 ${format(t.needToPay)} 元，${t.to} 要收 ${format(t.needToReceive)} 元`).className = "small";
+    add(step, "div", `轉帳後：${payText}，${receiveText}`).className = "small";
+  }
+}
+
 function calculate() {
   clearOutput();
 
@@ -493,8 +579,10 @@ function calculate() {
     return;
   }
 
-  drawResult(splitBill(people, expenses));
+  const bill = splitBill(people, expenses);
+  drawResult(bill);
   drawDetails(people, expenses);
+  drawExplanation(bill);
   resultBox.scrollIntoView({ block: "nearest" });
 }
 
