@@ -1,0 +1,462 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>分帳工具</title>
+
+<!-- 第一部分：CSS，決定網頁「長什麼樣子」 -->
+<style>
+  * { box-sizing: border-box; }
+  body {
+    max-width: 600px;
+    margin: 0 auto;
+    padding: 32px 16px;
+    font-family: "PingFang TC", "Microsoft JhengHei", sans-serif;
+    font-size: 16px;
+    line-height: 1.6;
+    color: #222;
+    background: #fff;
+  }
+  h1 { margin: 0; font-size: 28px; }
+  h2 { margin: 32px 0 4px; font-size: 20px; }
+  h3 { margin: 20px 0 4px; font-size: 16px; }
+  .hint { margin: 0 0 12px; color: #555; }
+  .row { display: flex; gap: 8px; margin-bottom: 8px; }
+  input, select {
+    font: inherit;
+    color: #222;
+    background: #fff;
+  }
+  .row input, .row select {
+    flex: 1;
+    min-width: 0;
+    padding: 10px;
+    border: 1px solid #888;
+    border-radius: 6px;
+  }
+  button {
+    flex-shrink: 0;
+    padding: 10px 16px;
+    font: inherit;
+    color: #222;
+    background: #eee;
+    border: 1px solid #888;
+    border-radius: 6px;
+    cursor: pointer;
+  }
+  #calcButton { color: #fff; background: #17603f; border-color: #17603f; }
+  .expense {
+    margin-bottom: 12px;
+    padding: 12px;
+    border: 1px solid #ccc;
+    border-radius: 8px;
+  }
+  .sharers { display: flex; flex-wrap: wrap; gap: 4px 16px; }
+  .sharers label { overflow-wrap: anywhere; cursor: pointer; }
+  .sharers input { width: 18px; height: 18px; vertical-align: -3px; }
+  .actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 32px; }
+  #error { color: #b00020; }
+  #result { overflow-wrap: anywhere; }
+  ul { margin: 0; padding-left: 24px; }
+  table { width: 100%; border-collapse: collapse; }
+  th, td { padding: 8px 4px; text-align: right; border-bottom: 1px solid #ccc; }
+  th:first-child, td:first-child { text-align: left; }
+</style>
+</head>
+
+<body>
+<!-- 第二部分：HTML，決定網頁「有哪些東西」 -->
+<h1>分帳工具</h1>
+
+<h2>有哪些人</h2>
+<p class="hint">先填好名字再記帳。後來才加的人，要到前面的帳目自己補打勾。</p>
+<div id="people"></div>
+<button id="addPersonButton">新增一人</button>
+
+<h2>花了哪些錢</h2>
+<p class="hint">每筆由打勾的人平分。付錢的人自己也有份，就也要打勾。</p>
+<div id="expenses"></div>
+<button id="addExpenseButton">新增一筆</button>
+
+<div class="actions">
+  <button id="calcButton">計算</button>
+  <button id="clearButton">全部清除</button>
+</div>
+
+<p id="error" role="alert"></p>
+<div id="result" aria-live="polite"></div>
+
+<!-- 第三部分：JavaScript，決定網頁「會做什麼事」 -->
+<script>
+// ===== 一、計算 =====
+
+// 計算分帳。
+// people 像這樣：[{ id: 1, name: "我" }, { id: 2, name: "A" }]
+// expenses 像這樣：[{ payer: 1, amount: 700, sharers: [2] }]
+// payer 是付錢的人的 id，sharers 是要分攤的人的 id
+function splitBill(people, expenses) {
+  // 每個人先從 0 開始。extra 記錄這個人多分攤過幾次 1 元
+  const summary = people.map((person) => (
+    { id: person.id, name: person.name, paid: 0, share: 0, extra: 0 }
+  ));
+  const find = (id) => summary.find((person) => person.id === id);
+
+  // 1. 一筆一筆加上「付了多少」和「該分攤多少」
+  for (const expense of expenses) {
+    find(expense.payer).paid += expense.amount;
+
+    const sharers = expense.sharers.map(find);
+    const base = Math.floor(expense.amount / sharers.length); // 捨去小數
+    const left = expense.amount % sharers.length;             // 除不盡剩下的幾元
+
+    // 剩下的幾元，由目前多分攤最少次的人各多出 1 元，這樣會輪流
+    sharers.sort((a, b) => a.extra - b.extra);
+    sharers.forEach((person, index) => {
+      person.share += base;
+      if (index < left) {
+        person.share += 1;
+        person.extra += 1;
+      }
+    });
+  }
+
+  // 2. 分成「要收錢的人」和「要給錢的人」
+  const receivers = [];
+  const payers = [];
+  for (const person of summary) {
+    const diff = person.paid - person.share;
+    if (diff > 0) receivers.push({ name: person.name, amount: diff });
+    if (diff < 0) payers.push({ name: person.name, amount: -diff });
+  }
+
+  // 3. 每次讓「要給最多的人」付給「要收最多的人」，直到全部結清
+  const transfers = [];
+  while (payers.length > 0) {
+    payers.sort((a, b) => b.amount - a.amount);
+    receivers.sort((a, b) => b.amount - a.amount);
+    const payer = payers[0];
+    const receiver = receivers[0];
+    const amount = Math.min(payer.amount, receiver.amount);
+
+    transfers.push({ from: payer.name, to: receiver.name, amount: amount });
+    payer.amount -= amount;
+    receiver.amount -= amount;
+
+    // 已經結清的人就從名單拿掉
+    if (payer.amount === 0) payers.shift();
+    if (receiver.amount === 0) receivers.shift();
+  }
+
+  return { summary, transfers };
+}
+
+// ===== 二、資料與自動儲存 =====
+
+const STORAGE_KEY = "split-bill-v2"; // 資料存在瀏覽器裡用的名稱
+
+// 全新的資料：三個空白的人，還沒有帳目
+function emptyData() {
+  return {
+    nextId: 4, // 下一個新增的人要用的編號
+    people: [{ id: 1, name: "" }, { id: 2, name: "" }, { id: 3, name: "" }],
+    expenses: [],
+  };
+}
+
+// 讀取上次存的資料，沒有或讀不到就用全新的
+function load() {
+  try {
+    return JSON.parse(localStorage.getItem(STORAGE_KEY)) || emptyData();
+  } catch (error) {
+    return emptyData();
+  }
+}
+
+let data = load();
+
+// 每次資料有變動就呼叫：清掉舊結果，並存起來
+function changed() {
+  clearOutput();
+  try {
+    localStorage.setItem(STORAGE_KEY, JSON.stringify(data));
+  } catch (error) {
+    errorBox.textContent = "這個瀏覽器無法自動儲存，關掉網頁後資料會消失。";
+  }
+}
+
+// ===== 三、把資料畫到畫面上 =====
+
+const peopleBox = document.getElementById("people");
+const expensesBox = document.getElementById("expenses");
+const errorBox = document.getElementById("error");
+const resultBox = document.getElementById("result");
+
+function clearOutput() {
+  errorBox.textContent = "";
+  resultBox.textContent = "";
+}
+
+// 建立一個元素放進 parent，例如 add(resultBox, "h2", "計算結果")
+function add(parent, tag, text = "") {
+  const element = document.createElement(tag);
+  element.textContent = text;
+  parent.append(element);
+  return element;
+}
+
+// 建立一個輸入框，打字時會執行 onChange
+function addInput(parent, label, value, onChange) {
+  const input = add(parent, "input");
+  input.placeholder = label;
+  input.setAttribute("aria-label", label);
+  input.value = value;
+  input.oninput = () => {
+    onChange(input.value);
+    changed();
+  };
+  return input;
+}
+
+// 畫出所有人
+function drawPeople() {
+  peopleBox.textContent = "";
+  for (const person of data.people) {
+    const row = add(peopleBox, "div");
+    row.className = "row";
+    addInput(row, "名字", person.name, (value) => {
+      person.name = value;
+      drawExpenses(); // 帳目裡的名字也要跟著更新
+    });
+    add(row, "button", "刪除").onclick = () => deletePerson(person);
+  }
+}
+
+// 畫出所有帳目
+function drawExpenses() {
+  expensesBox.textContent = "";
+
+  data.expenses.forEach((expense, index) => {
+    const card = add(expensesBox, "div");
+    card.className = "expense";
+
+    // 第一排：項目和刪除按鈕
+    const firstRow = add(card, "div");
+    firstRow.className = "row";
+    addInput(firstRow, "項目，例如餐費", expense.item, (value) => { expense.item = value; });
+    add(firstRow, "button", "刪除").onclick = () => {
+      data.expenses.splice(index, 1); // 從清單中拿掉這一筆
+      changed();
+      drawExpenses();
+    };
+
+    // 第二排：誰付的、付了多少
+    const secondRow = add(card, "div");
+    secondRow.className = "row";
+    const select = add(secondRow, "select");
+    select.setAttribute("aria-label", "誰付的");
+    add(select, "option", "誰付的？").value = "";
+    select.onchange = () => {
+      expense.payer = select.value === "" ? null : Number(select.value);
+      changed();
+    };
+    const amountInput = addInput(secondRow, "付了多少元", expense.amount, (value) => {
+      expense.amount = value;
+    });
+    amountInput.inputMode = "numeric"; // 手機會跳出數字鍵盤
+
+    // 第三排：幫誰付的
+    add(card, "div", "幫誰付的：");
+    const sharersBox = add(card, "div");
+    sharersBox.className = "sharers";
+
+    data.people.forEach((person, personIndex) => {
+      const isUsed = expense.payer === person.id || expense.sharers.includes(person.id);
+      if (person.name.trim() === "" && !isUsed) return; // 沒填名字的人先不顯示
+      const name = person.name.trim() || `第 ${personIndex + 1} 人`;
+
+      add(select, "option", name).value = person.id;
+
+      const label = add(sharersBox, "label");
+      const checkbox = add(label, "input");
+      checkbox.type = "checkbox";
+      checkbox.checked = expense.sharers.includes(person.id);
+      checkbox.onchange = () => {
+        // 先拿掉這個人，有打勾再加回來
+        expense.sharers = expense.sharers.filter((id) => id !== person.id);
+        if (checkbox.checked) expense.sharers.push(person.id);
+        changed();
+      };
+      label.append(" " + name);
+    });
+
+    select.value = expense.payer === null ? "" : expense.payer;
+  });
+}
+
+function drawAll() {
+  drawPeople();
+  drawExpenses();
+}
+
+// ===== 四、按鈕要做的事 =====
+
+function addPerson() {
+  data.people.push({ id: data.nextId, name: "" });
+  data.nextId += 1;
+  changed();
+  drawPeople();
+  peopleBox.lastChild.querySelector("input").focus(); // 游標跳到新的名字欄
+}
+
+function deletePerson(person) {
+  const isUsed = data.expenses.some((expense) => (
+    expense.payer === person.id || expense.sharers.includes(person.id)
+  ));
+  const name = person.name.trim() || "這個人";
+  if (isUsed && !confirm(`${name}已經在帳目裡。刪除後，相關帳目也會移除${name}，確定嗎？`)) return;
+
+  data.people = data.people.filter((other) => other.id !== person.id);
+  for (const expense of data.expenses) {
+    if (expense.payer === person.id) expense.payer = null;
+    expense.sharers = expense.sharers.filter((id) => id !== person.id);
+  }
+  changed();
+  drawAll();
+}
+
+function addExpense() {
+  clearOutput();
+  const named = data.people.filter((person) => person.name.trim() !== "");
+  if (named.length < 2) {
+    errorBox.textContent = "請先填至少兩個人的名字。";
+    return;
+  }
+  // 預設所有人都打勾
+  data.expenses.push({
+    item: "",
+    payer: null,
+    amount: "",
+    sharers: named.map((person) => person.id),
+  });
+  changed();
+  drawExpenses();
+  expensesBox.lastChild.querySelector("input").focus();
+}
+
+function clearAll() {
+  if (!confirm("所有名字和帳目都會刪除，無法復原。確定嗎？")) return;
+  data = emptyData();
+  changed();
+  drawAll();
+}
+
+// 檢查人名，有問題就用 throw 丟出提醒
+function checkPeople() {
+  const people = [];
+  data.people.forEach((person, index) => {
+    const name = person.name.trim(); // trim 會去掉前後空白
+    if (name === "") {
+      const isUsed = data.expenses.some((expense) => (
+        expense.payer === person.id || expense.sharers.includes(person.id)
+      ));
+      if (isUsed) throw new Error(`第 ${index + 1} 人還沒填名字。`);
+      return; // 沒用到的空白列就略過
+    }
+    if (people.some((other) => other.name === name)) {
+      throw new Error(`「${name}」重複了，請用不同的名字。`);
+    }
+    people.push({ id: person.id, name: name });
+  });
+  if (people.length < 2) throw new Error("請至少填兩個人的名字。");
+  return people;
+}
+
+// 檢查帳目，並把金額從文字變成數字
+function checkExpenses() {
+  if (data.expenses.length === 0) throw new Error("請至少新增一筆帳目。");
+
+  return data.expenses.map((expense, index) => {
+    const item = expense.item.trim();
+    const place = `第 ${index + 1} 筆${item ? `「${item}」` : ""}`;
+    // 把全形數字轉成半形，並去掉逗號，所以 1,200 也能用
+    const amountText = expense.amount.normalize("NFKC").replaceAll(",", "").trim();
+
+    if (expense.payer === null) throw new Error(`${place}還沒選誰付的。`);
+    // 這行檢查金額是不是 1 到 9 位的數字，而且大於 0
+    if (!/^\d{1,9}$/.test(amountText) || Number(amountText) === 0) {
+      throw new Error(`${place}的金額請填大於 0 的整數，最多 9 位數。`);
+    }
+    if (expense.sharers.length === 0) throw new Error(`${place}還沒勾選幫誰付的。`);
+
+    return { payer: expense.payer, amount: Number(amountText), sharers: expense.sharers };
+  });
+}
+
+// 把數字變成好讀的樣子，例如 1200 變成 1,200
+function format(number) {
+  return number.toLocaleString("zh-TW");
+}
+
+function calculate() {
+  clearOutput();
+
+  let people;
+  let expenses;
+  try {
+    people = checkPeople();
+    expenses = checkExpenses();
+  } catch (error) {
+    errorBox.textContent = error.message;
+    return;
+  }
+
+  const bill = splitBill(people, expenses);
+  add(resultBox, "h2", "計算結果");
+
+  add(resultBox, "h3", "誰要給誰");
+  if (bill.transfers.length === 0) {
+    add(resultBox, "div", "大家都不用再給錢。");
+  } else {
+    const list = add(resultBox, "ul");
+    for (const t of bill.transfers) {
+      add(list, "li", `${t.from} 給 ${t.to} ${format(t.amount)} 元`);
+    }
+  }
+
+  add(resultBox, "h3", "每個人的帳");
+  const table = add(resultBox, "table");
+  const head = add(table, "tr");
+  for (const title of ["人", "付了", "該分攤", "差額"]) add(head, "th", title);
+
+  let total = 0;
+  for (const person of bill.summary) {
+    total += person.paid;
+    const diff = person.paid - person.share;
+    let diffText = "0";
+    if (diff > 0) diffText = `收 ${format(diff)}`;
+    if (diff < 0) diffText = `給 ${format(-diff)}`;
+
+    const row = add(table, "tr");
+    for (const text of [person.name, format(person.paid), format(person.share), diffText]) {
+      add(row, "td", text);
+    }
+  }
+  add(resultBox, "p", `總共花了 ${format(total)} 元。`);
+  if (bill.summary.some((person) => person.extra > 0)) {
+    add(resultBox, "p", "有些帳目除不盡，多出的幾元由分攤的人輪流多出 1 元。");
+  }
+  resultBox.scrollIntoView({ block: "nearest" });
+}
+
+// 設定按鈕的反應
+document.getElementById("addPersonButton").onclick = addPerson;
+document.getElementById("addExpenseButton").onclick = addExpense;
+document.getElementById("calcButton").onclick = calculate;
+document.getElementById("clearButton").onclick = clearAll;
+
+// 網頁打開時，畫出上次存的資料
+drawAll();
+</script>
+</body>
+</html>
