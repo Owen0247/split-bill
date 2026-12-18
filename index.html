@@ -62,7 +62,7 @@
     height: 36px;
     padding: 0;
     background: var(--c);
-    border: 1.5px solid var(--edge);
+    border: none;
     border-radius: 50%;
   }
   .palette { display: flex; flex-wrap: wrap; gap: 10px; margin: 0 0 12px 44px; }
@@ -71,12 +71,12 @@
     height: 32px;
     padding: 0;
     background: var(--c);
-    border: 1.5px solid var(--edge);
+    border: none;
     border-radius: 50%;
   }
-  .palette button[aria-pressed="true"] { box-shadow: 0 0 0 2px #fff, 0 0 0 4px var(--edge); }
+  .palette button[aria-pressed="true"] { box-shadow: 0 0 0 2px #fff, 0 0 0 4px var(--c); }
 
-  /* 人物方塊：--c 是這個人的顏色，--ink 是上面字的顏色，--edge 是外框的顏色 */
+  /* 人物方塊：--c 是這個人的顏色，--t 是淡一點的同色 */
   .chip {
     display: inline-flex;
     align-items: center;
@@ -85,20 +85,18 @@
     font-weight: 600;
     line-height: 1.6;
     white-space: nowrap;
-    color: var(--ink);
-    background: var(--c);
-    border: 1.5px solid var(--edge);
+    border: 1.5px solid var(--c);
     border-radius: 999px;
   }
-  .chip.on::before { content: "✓"; margin-right: 4px; } /* 選到的前面打勾 */
+  .chip.solid { color: #fff; background: var(--c); }
+  .chip.tint { color: var(--c); background: var(--t); }
   .chip.off { color: #59636e; background: #fff; border-color: #c4c9cf; }
   .chip.off::before {
     content: "";
-    width: 10px;
-    height: 10px;
+    width: 8px;
+    height: 8px;
     margin-right: 6px;
     background: var(--c);
-    border: 1px solid var(--edge);
     border-radius: 50%;
   }
   button.chip { padding: 5px 14px; } /* 可以點的方塊做大一點，手機比較好按 */
@@ -172,19 +170,23 @@
   .detail .line { padding: 2px 0; }
   .detail .label { width: 48px; margin: 0; }
 
-  /* 計算結果用深綠色底，讓它最顯眼；裡面每一筆是白色的卡片 */
-  .result-panel { color: #fff; background: #166534; }
-  .result-panel > .transfer {
-    margin-bottom: 8px;
-    padding: 12px 14px;
-    color: #1f2328;
+  /* 計算結果最上面「誰要給誰」那一塊，用淡綠色底讓它顯眼；每一筆是白色卡片 */
+  .summary {
+    margin: -8px -8px 0;
+    padding: 14px 12px;
+    background: #e7f4ec;
+    border-radius: 12px;
+  }
+  .summary h2 { margin-bottom: 8px; color: #14532d; }
+  .summary .transfer {
+    margin-top: 8px;
+    padding: 10px 12px;
     background: #fff;
-    border: none;
+    border: 1px solid #cfe6d8;
     border-radius: 10px;
   }
-  .result-panel > .transfer .amount { font-size: 20px; color: #166534; }
-  .result-panel .pair { color: #1f2328; background: #fff; }
-  .result-panel .minus { color: #59636e; }
+  .summary .transfer:last-child { border-bottom: 1px solid #cfe6d8; }
+  .summary .amount { font-size: 20px; color: #166534; }
   .item-name { font-weight: 600; }
 
   /* 螢幕夠寬（例如電腦）時，結果和明細左右並排；手機則是上下排列 */
@@ -232,7 +234,7 @@
 // ===== 一、計算 =====
 
 // 計算分帳：每兩個人之間直接算清，所以每筆轉帳都能用項目說明。
-// people 像這樣：[{ id: 1, name: "我", color: "#dc2626" }, ...]
+// people 像這樣：[{ id: 1, name: "我", color: "#c62828" }, ...]
 // expenses 像這樣：[{ item: "高鐵票", payer: 1, amount: 700, sharers: [2] }]
 // payer 是付錢的人的 id，sharers 是要分攤的人的 id
 function splitBill(people, expenses) {
@@ -301,27 +303,17 @@ function splitBill(people, expenses) {
 
 const STORAGE_KEY = "split-bill-v2"; // 資料存在瀏覽器裡用的名稱
 
-// 可以選的顏色。value 是方塊的顏色，ink 是上面字的顏色，edge 是外框的顏色
-// 淺色的方塊配深色字，深色的方塊配白字，這樣都看得清楚
+// 可以選的顏色，都是深一點的顏色，放白字也看得清楚
 const COLORS = [
-  { name: "紅", value: "#dc2626", ink: "#ffffff", edge: "#b91c1c" },
-  { name: "藍", value: "#2563eb", ink: "#ffffff", edge: "#1d4ed8" },
-  { name: "黃", value: "#facc15", ink: "#1f2328", edge: "#a16207" },
-  { name: "綠", value: "#22c55e", ink: "#1f2328", edge: "#15803d" },
-  { name: "粉", value: "#f472b6", ink: "#1f2328", edge: "#be185d" },
-  { name: "紫", value: "#9333ea", ink: "#ffffff", edge: "#7e22ce" },
-  { name: "橘", value: "#fb923c", ink: "#1f2328", edge: "#c2410c" },
-  { name: "淡藍", value: "#7dd3fc", ink: "#1f2328", edge: "#0369a1" },
-  { name: "黑", value: "#1f2328", ink: "#ffffff", edge: "#1f2328" },
-  { name: "淺紅", value: "#fca5a5", ink: "#1f2328", edge: "#dc2626" },
-  { name: "米", value: "#f1e4c8", ink: "#1f2328", edge: "#a68a5b" },
-  { name: "白", value: "#ffffff", ink: "#1f2328", edge: "#6b7280" },
+  { name: "紅", value: "#c62828" },
+  { name: "橘", value: "#b45309" },
+  { name: "綠", value: "#2e7d32" },
+  { name: "青", value: "#00796b" },
+  { name: "藍", value: "#1565c0" },
+  { name: "紫", value: "#6a1b9a" },
+  { name: "粉", value: "#ad1457" },
+  { name: "棕", value: "#5d4037" },
 ];
-
-// 用顏色代碼找到完整的顏色資料，找不到就用第一個
-function colorOf(value) {
-  return COLORS.find((color) => color.value === value) || COLORS[0];
-}
 
 // 全新的資料：三個空白的人，還沒有帳目
 function emptyData() {
@@ -391,16 +383,14 @@ function add(parent, tag, text = "") {
   return element;
 }
 
-// 把顏色交給 CSS 使用
-function setColor(element, value) {
-  const color = colorOf(value);
-  element.style.setProperty("--c", color.value);
-  element.style.setProperty("--ink", color.ink);
-  element.style.setProperty("--edge", color.edge);
+// 把顏色交給 CSS：--c 是原本的顏色，--t 是加上透明度的淡色
+function setColor(element, color) {
+  element.style.setProperty("--c", color);
+  element.style.setProperty("--t", color + "1f");
 }
 
-// 建立一個人物方塊。style 可以是 ""（一般）、"on"（選到，前面打勾）、"off"（沒選到）
-function chip(parent, person, style = "", tag = "span") {
+// 建立一個人物方塊。style 可以是 "solid"（實心）、"tint"（淡色）、"off"（沒選到）
+function chip(parent, person, style, tag = "span") {
   const element = add(parent, tag, person.name);
   element.className = `chip ${style}`;
   setColor(element, person.color);
@@ -514,7 +504,7 @@ function drawExpenses() {
       const shown = { name: person.name.trim() || `第 ${personIndex + 1} 人`, color: person.color };
 
       const isPayer = expense.payer === person.id;
-      const payerButton = chip(payerChips, shown, isPayer ? "on" : "off", "button");
+      const payerButton = chip(payerChips, shown, isPayer ? "solid" : "off", "button");
       payerButton.setAttribute("aria-pressed", isPayer);
       payerButton.onclick = () => {
         expense.payer = isPayer ? null : person.id; // 再點一次就取消
@@ -523,7 +513,7 @@ function drawExpenses() {
       };
 
       const isSharer = expense.sharers.includes(person.id);
-      const sharerButton = chip(sharerChips, shown, isSharer ? "on" : "off", "button");
+      const sharerButton = chip(sharerChips, shown, isSharer ? "tint" : "off", "button");
       sharerButton.setAttribute("aria-pressed", isSharer);
       sharerButton.onclick = () => {
         // 有選就拿掉，沒選就加進去
@@ -653,9 +643,9 @@ function format(number) {
 function addTransferLine(parent, t) {
   const line = add(parent, "div");
   line.className = "transfer";
-  chip(line, t.from);
+  chip(line, t.from, "solid");
   add(line, "span", "給");
-  chip(line, t.to);
+  chip(line, t.to, "solid");
   add(line, "span", `${format(t.amount)} 元`).className = "amount";
 }
 
@@ -664,22 +654,26 @@ function addItemLine(parent, text, person, amount, className = "line") {
   const line = add(parent, "div");
   line.className = className;
   add(line, "span", text);
-  if (person) chip(line, person);
+  if (person) chip(line, person, "tint");
   add(line, "span", amount).className = "amount";
 }
 
 // 畫出計算結果：誰要給誰，以及每筆是哪些項目加減出來的
 function drawResult(transfers) {
   const box = add(resultBox, "section");
-  box.className = "panel result-panel";
-  add(box, "h2", "計算結果");
+  box.className = "panel";
+
+  // 最上面「誰要給誰」那一塊，用淡綠色底特別標出來
+  const summary = add(box, "div");
+  summary.className = "summary";
+  add(summary, "h2", "計算結果");
 
   if (transfers.length === 0) {
-    add(box, "div", "大家都不用再給錢。");
+    add(summary, "div", "大家都不用再給錢。");
     return;
   }
 
-  for (const t of transfers) addTransferLine(box, t);
+  for (const t of transfers) addTransferLine(summary, t);
 
   add(box, "h3", "每筆怎麼來");
   for (const t of transfers) {
@@ -718,13 +712,13 @@ function drawDetails(people, expenses) {
     const payerLine = add(detail, "div");
     payerLine.className = "line";
     add(payerLine, "span", "付款人").className = "label";
-    chip(payerLine, people.find((person) => person.id === expense.payer));
+    chip(payerLine, people.find((person) => person.id === expense.payer), "solid");
 
     const sharerLine = add(detail, "div");
     sharerLine.className = "line";
     add(sharerLine, "span", "分攤").className = "label";
     for (const person of people) {
-      if (expense.sharers.includes(person.id)) chip(sharerLine, person);
+      if (expense.sharers.includes(person.id)) chip(sharerLine, person, "tint");
     }
   }
 
