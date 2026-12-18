@@ -9,73 +9,177 @@
 <style>
   * { box-sizing: border-box; }
   body {
-    max-width: 600px;
+    max-width: 640px;
     margin: 0 auto;
-    padding: 32px 16px;
+    padding: 24px 16px 48px;
     font-family: "PingFang TC", "Microsoft JhengHei", sans-serif;
     font-size: 16px;
     line-height: 1.6;
-    color: #222;
-    background: #fff;
+    color: #1f2328;
+    background: #f3f4f6;
   }
-  h1 { margin: 0; font-size: 28px; }
-  h2 { margin: 32px 0 4px; font-size: 20px; }
-  h3 { margin: 20px 0 4px; font-size: 16px; }
-  .hint { margin: 0 0 12px; color: #555; }
-  .row { display: flex; gap: 8px; margin-bottom: 8px; }
-  input, select {
-    font: inherit;
-    color: #222;
+  h1 { margin: 0 0 16px; font-size: 28px; }
+  h2 { margin: 0 0 4px; font-size: 20px; }
+  h3 { margin: 20px 0 8px; font-size: 16px; }
+  .hint { margin: 0 0 16px; color: #59636e; font-size: 14px; }
+
+  /* 白色的大區塊 */
+  .panel {
+    margin-bottom: 16px;
+    padding: 20px;
     background: #fff;
+    border-radius: 12px;
+    box-shadow: 0 1px 3px rgba(0, 0, 0, 0.08);
   }
-  .row input, .row select {
+
+  .row { display: flex; align-items: center; gap: 8px; margin-bottom: 8px; }
+  input {
     flex: 1;
     min-width: 0;
-    padding: 10px;
-    border: 1px solid #888;
-    border-radius: 6px;
+    padding: 10px 12px;
+    font: inherit;
+    color: #1f2328;
+    background: #fff;
+    border: 1px solid #c4c9cf;
+    border-radius: 8px;
   }
   button {
     flex-shrink: 0;
     padding: 10px 16px;
     font: inherit;
-    color: #222;
-    background: #eee;
-    border: 1px solid #888;
-    border-radius: 6px;
+    color: #1f2328;
+    background: #fff;
+    border: 1px solid #c4c9cf;
+    border-radius: 8px;
     cursor: pointer;
   }
-  #calcButton { color: #fff; background: #17603f; border-color: #17603f; }
+  .text-button { padding: 10px 8px; color: #59636e; background: none; border: none; }
+  .add-button { width: 100%; border-style: dashed; color: #59636e; }
+
+  /* 人物的顏色圓點，點了可以換顏色 */
+  .swatch {
+    width: 36px;
+    height: 36px;
+    padding: 0;
+    background: var(--c);
+    border: none;
+    border-radius: 50%;
+  }
+  .palette { display: flex; flex-wrap: wrap; gap: 10px; margin: 0 0 12px 44px; }
+  .palette button {
+    width: 32px;
+    height: 32px;
+    padding: 0;
+    background: var(--c);
+    border: none;
+    border-radius: 50%;
+  }
+  .palette button[aria-pressed="true"] { box-shadow: 0 0 0 2px #fff, 0 0 0 4px var(--c); }
+
+  /* 人物方塊：--c 是這個人的顏色，--t 是淡一點的同色 */
+  .chip {
+    display: inline-flex;
+    align-items: center;
+    padding: 1px 10px;
+    font-size: 14px;
+    font-weight: 600;
+    line-height: 1.6;
+    white-space: nowrap;
+    border: 1.5px solid var(--c);
+    border-radius: 999px;
+  }
+  .chip.solid { color: #fff; background: var(--c); }
+  .chip.tint { color: var(--c); background: var(--t); }
+  .chip.off { color: #59636e; background: #fff; border-color: #c4c9cf; }
+  .chip.off::before {
+    content: "";
+    width: 8px;
+    height: 8px;
+    margin-right: 6px;
+    background: var(--c);
+    border-radius: 50%;
+  }
+  button.chip { padding: 5px 14px; } /* 可以點的方塊做大一點，手機比較好按 */
+  .chips { display: flex; flex-wrap: wrap; gap: 6px; }
+
+  /* 一筆帳目 */
   .expense {
     margin-bottom: 12px;
-    padding: 12px;
-    border: 1px solid #ccc;
-    border-radius: 8px;
+    padding: 14px;
+    background: #f8f9fa;
+    border: 1px solid #e3e6e9;
+    border-radius: 10px;
   }
-  .sharers { display: flex; flex-wrap: wrap; gap: 4px 16px; }
-  .sharers label { overflow-wrap: anywhere; cursor: pointer; }
-  .sharers input { width: 18px; height: 18px; vertical-align: -3px; }
-  .actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 32px; }
-  #error { color: #b00020; }
+  .money { position: relative; flex: 1; display: flex; }
+  .money input { padding-right: 36px; }
+  .money span { position: absolute; right: 12px; top: 50%; transform: translateY(-50%); color: #59636e; }
+  .field { margin-top: 10px; }
+  .label { margin-bottom: 4px; color: #59636e; font-size: 14px; }
+
+  .actions { display: flex; align-items: center; gap: 8px; margin-bottom: 16px; }
+  #calcButton {
+    flex: 1;
+    padding: 14px;
+    font-size: 18px;
+    font-weight: 600;
+    color: #fff;
+    background: #17603f;
+    border: none;
+    border-radius: 10px;
+  }
+  #error:empty { display: none; }
+  #error {
+    margin: 0 0 16px;
+    padding: 12px 16px;
+    color: #a40e26;
+    background: #fdecee;
+    border-radius: 10px;
+  }
+
+  /* 計算結果 */
   #result { overflow-wrap: anywhere; }
-  ul { margin: 0; padding-left: 24px; }
-  table { width: 100%; border-collapse: collapse; }
-  th, td { padding: 8px 4px; text-align: right; border-bottom: 1px solid #ccc; }
-  th:first-child, td:first-child { text-align: left; }
-  td { vertical-align: top; }
-  td:last-child { white-space: nowrap; }
-  .small { color: #555; font-size: 14px; }
-  .total td { font-weight: bold; border-bottom: none; }
-  .pair { margin-top: 16px; }
+  .transfer {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 6px;
+    padding: 10px 0;
+    border-bottom: 1px solid #e3e6e9;
+  }
+  .transfer:last-child { border-bottom: none; }
+  .amount { margin-left: auto; font-size: 18px; font-weight: 700; white-space: nowrap; }
+  .pair {
+    margin-top: 12px;
+    padding: 12px 14px;
+    background: #f8f9fa;
+    border-radius: 10px;
+  }
+  .pair .transfer { padding-top: 0; }
+  .line {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 6px;
+    padding: 6px 0;
+  }
+  .line .amount { font-size: 16px; font-weight: 400; }
+  .minus { color: #59636e; }
+  .total { border-top: 1px solid #c4c9cf; font-weight: 700; }
+  .total .amount { font-weight: 700; }
+  .detail { padding: 12px 0; border-bottom: 1px solid #e3e6e9; }
+  .detail .line { padding: 2px 0; }
+  .detail .label { width: 36px; margin: 0; }
+  .item-name { font-weight: 600; }
 
   /* 螢幕夠寬（例如電腦）時，結果和明細左右並排；手機則是上下排列 */
-  @media (min-width: 940px) {
+  @media (min-width: 1000px) {
     #result {
       display: grid;
       grid-template-columns: 1fr 1fr;
-      gap: 48px;
-      width: 900px;
-      margin-left: calc(50% - 450px);
+      gap: 16px;
+      align-items: start;
+      width: 960px;
+      margin-left: calc(50% - 480px);
     }
   }
 </style>
@@ -85,19 +189,23 @@
 <!-- 第二部分：HTML，決定網頁「有哪些東西」 -->
 <h1>分帳工具</h1>
 
-<h2>有哪些人</h2>
-<p class="hint">先填好名字再記帳。後來才加的人，要到前面的帳目自己補打勾。</p>
-<div id="people"></div>
-<button id="addPersonButton">新增一人</button>
+<section class="panel">
+  <h2>有哪些人</h2>
+  <p class="hint">點圓點可以換顏色。後來才加的人，要到前面的帳目自己補選。</p>
+  <div id="people"></div>
+  <button id="addPersonButton" class="add-button">＋ 新增一人</button>
+</section>
 
-<h2>花了哪些錢</h2>
-<p class="hint">每筆由打勾的人平分。付錢的人自己也有份，就也要打勾。</p>
-<div id="expenses"></div>
-<button id="addExpenseButton">新增一筆</button>
+<section class="panel">
+  <h2>花了哪些錢</h2>
+  <p class="hint">每筆由選到的人平分。付錢的人自己也有份，就也要選。</p>
+  <div id="expenses"></div>
+  <button id="addExpenseButton" class="add-button">＋ 新增一筆</button>
+</section>
 
 <div class="actions">
   <button id="calcButton">計算</button>
-  <button id="clearButton">全部清除</button>
+  <button id="clearButton" class="text-button">全部清除</button>
 </div>
 
 <p id="error" role="alert"></p>
@@ -108,7 +216,7 @@
 // ===== 一、計算 =====
 
 // 計算分帳：每兩個人之間直接算清，所以每筆轉帳都能用項目說明。
-// people 像這樣：[{ id: 1, name: "我" }, { id: 2, name: "A" }]
+// people 像這樣：[{ id: 1, name: "我", color: "#c62828" }, ...]
 // expenses 像這樣：[{ item: "高鐵票", payer: 1, amount: 700, sharers: [2] }]
 // payer 是付錢的人的 id，sharers 是要分攤的人的 id
 function splitBill(people, expenses) {
@@ -143,7 +251,7 @@ function splitBill(people, expenses) {
       let giver = people[i];
       let receiver = people[j];
 
-      // rows 是表格的每一列：正數是對方幫你付的，負數是你幫對方付的（要扣除）
+      // rows 是每一列：正數是對方幫你付的，負數是你幫對方付的（要扣除）
       let rows = [];
       for (const debt of debts) {
         if (debt.from === giver.id && debt.to === receiver.id) {
@@ -166,7 +274,8 @@ function splitBill(people, expenses) {
       }
       rows.sort((a, b) => b.amount - a.amount); // 正的放前面，扣除的放後面
 
-      transfers.push({ from: giver.name, to: receiver.name, amount: total, rows: rows });
+      // from 和 to 是整個人（有名字和顏色），畫方塊時會用到
+      transfers.push({ from: giver, to: receiver, amount: total, rows: rows });
     }
   }
   return transfers;
@@ -176,11 +285,27 @@ function splitBill(people, expenses) {
 
 const STORAGE_KEY = "split-bill-v2"; // 資料存在瀏覽器裡用的名稱
 
+// 可以選的顏色，都是深一點的顏色，放白字也看得清楚
+const COLORS = [
+  { name: "紅", value: "#c62828" },
+  { name: "橘", value: "#b45309" },
+  { name: "綠", value: "#2e7d32" },
+  { name: "青", value: "#00796b" },
+  { name: "藍", value: "#1565c0" },
+  { name: "紫", value: "#6a1b9a" },
+  { name: "粉", value: "#ad1457" },
+  { name: "棕", value: "#5d4037" },
+];
+
 // 全新的資料：三個空白的人，還沒有帳目
 function emptyData() {
   return {
     nextId: 4, // 下一個新增的人要用的編號
-    people: [{ id: 1, name: "" }, { id: 2, name: "" }, { id: 3, name: "" }],
+    people: [
+      { id: 1, name: "", color: COLORS[0].value },
+      { id: 2, name: "", color: COLORS[1].value },
+      { id: 3, name: "", color: COLORS[2].value },
+    ],
     expenses: [],
   };
 }
@@ -195,6 +320,18 @@ function load() {
 }
 
 let data = load();
+
+// 找一個還沒人用的顏色；都用過了就從頭輪
+function unusedColor() {
+  const used = data.people.map((person) => person.color);
+  const free = COLORS.find((color) => !used.includes(color.value));
+  return free ? free.value : COLORS[data.people.length % COLORS.length].value;
+}
+
+// 舊版存的人沒有顏色，幫他們補上
+for (const person of data.people) {
+  if (!person.color) person.color = unusedColor();
+}
 
 // 每次資料有變動就呼叫：清掉舊結果，並存起來
 function changed() {
@@ -213,6 +350,8 @@ const expensesBox = document.getElementById("expenses");
 const errorBox = document.getElementById("error");
 const resultBox = document.getElementById("result");
 
+let openPaletteId = null; // 正在選顏色的人的 id，沒有就是 null
+
 function clearOutput() {
   errorBox.textContent = "";
   resultBox.textContent = "";
@@ -223,6 +362,20 @@ function add(parent, tag, text = "") {
   const element = document.createElement(tag);
   element.textContent = text;
   parent.append(element);
+  return element;
+}
+
+// 把顏色交給 CSS：--c 是原本的顏色，--t 是加上透明度的淡色
+function setColor(element, color) {
+  element.style.setProperty("--c", color);
+  element.style.setProperty("--t", color + "1f");
+}
+
+// 建立一個人物方塊。style 可以是 "solid"（實心）、"tint"（淡色）、"off"（沒選到）
+function chip(parent, person, style, tag = "span") {
+  const element = add(parent, tag, person.name);
+  element.className = `chip ${style}`;
+  setColor(element, person.color);
   return element;
 }
 
@@ -242,15 +395,47 @@ function addInput(parent, label, value, onChange) {
 // 畫出所有人
 function drawPeople() {
   peopleBox.textContent = "";
-  for (const person of data.people) {
+  data.people.forEach((person, index) => {
     const row = add(peopleBox, "div");
     row.className = "row";
-    addInput(row, "名字", person.name, (value) => {
+
+    const colorName = COLORS.find((color) => color.value === person.color)?.name || "";
+    const swatch = add(row, "button");
+    swatch.className = "swatch";
+    swatch.setAttribute("aria-label", `換顏色，目前是${colorName}色`);
+    setColor(swatch, person.color);
+    swatch.onclick = () => {
+      // 點同一個人就收起來，點別人就換成打開別人的
+      openPaletteId = openPaletteId === person.id ? null : person.id;
+      drawPeople();
+    };
+
+    addInput(row, `第 ${index + 1} 人的名字`, person.name, (value) => {
       person.name = value;
       drawExpenses(); // 帳目裡的名字也要跟著更新
     });
-    add(row, "button", "刪除").onclick = () => deletePerson(person);
-  }
+    const deleteButton = add(row, "button", "刪除");
+    deleteButton.className = "text-button";
+    deleteButton.onclick = () => deletePerson(person);
+
+    // 選顏色的那一排圓點
+    if (openPaletteId === person.id) {
+      const palette = add(peopleBox, "div");
+      palette.className = "palette";
+      for (const color of COLORS) {
+        const button = add(palette, "button");
+        button.setAttribute("aria-label", `${color.name}色`);
+        button.setAttribute("aria-pressed", color.value === person.color);
+        setColor(button, color.value);
+        button.onclick = () => {
+          person.color = color.value;
+          openPaletteId = null;
+          changed();
+          drawAll();
+        };
+      }
+    }
+  });
 }
 
 // 畫出所有帳目
@@ -265,53 +450,64 @@ function drawExpenses() {
     const firstRow = add(card, "div");
     firstRow.className = "row";
     addInput(firstRow, "項目，例如餐費", expense.item, (value) => { expense.item = value; });
-    add(firstRow, "button", "刪除").onclick = () => {
+    const deleteButton = add(firstRow, "button", "刪除");
+    deleteButton.className = "text-button";
+    deleteButton.onclick = () => {
       data.expenses.splice(index, 1); // 從清單中拿掉這一筆
       changed();
       drawExpenses();
     };
 
-    // 第二排：誰付的、付了多少
-    const secondRow = add(card, "div");
-    secondRow.className = "row";
-    const select = add(secondRow, "select");
-    select.setAttribute("aria-label", "誰付的");
-    add(select, "option", "誰付的？").value = "";
-    select.onchange = () => {
-      expense.payer = select.value === "" ? null : Number(select.value);
-      changed();
-    };
-    const amountInput = addInput(secondRow, "付了多少元", expense.amount, (value) => {
+    // 第二排：金額
+    const money = add(card, "div");
+    money.className = "money";
+    const amountInput = addInput(money, "金額", expense.amount, (value) => {
       expense.amount = value;
     });
     amountInput.inputMode = "numeric"; // 手機會跳出數字鍵盤
+    add(money, "span", "元");
 
-    // 第三排：幫誰付的
-    add(card, "div", "幫誰付的：");
-    const sharersBox = add(card, "div");
-    sharersBox.className = "sharers";
+    // 誰付的（只能選一個人）和幫誰付的（可以選很多人）
+    const payerField = add(card, "div");
+    payerField.className = "field";
+    add(payerField, "div", "誰付的").className = "label";
+    const payerChips = add(payerField, "div");
+    payerChips.className = "chips";
+
+    const sharerField = add(card, "div");
+    sharerField.className = "field";
+    add(sharerField, "div", "幫誰付的").className = "label";
+    const sharerChips = add(sharerField, "div");
+    sharerChips.className = "chips";
 
     data.people.forEach((person, personIndex) => {
       const isUsed = expense.payer === person.id || expense.sharers.includes(person.id);
       if (person.name.trim() === "" && !isUsed) return; // 沒填名字的人先不顯示
-      const name = person.name.trim() || `第 ${personIndex + 1} 人`;
+      const shown = { name: person.name.trim() || `第 ${personIndex + 1} 人`, color: person.color };
 
-      add(select, "option", name).value = person.id;
-
-      const label = add(sharersBox, "label");
-      const checkbox = add(label, "input");
-      checkbox.type = "checkbox";
-      checkbox.checked = expense.sharers.includes(person.id);
-      checkbox.onchange = () => {
-        // 先拿掉這個人，有打勾再加回來
-        expense.sharers = expense.sharers.filter((id) => id !== person.id);
-        if (checkbox.checked) expense.sharers.push(person.id);
+      const isPayer = expense.payer === person.id;
+      const payerButton = chip(payerChips, shown, isPayer ? "solid" : "off", "button");
+      payerButton.setAttribute("aria-pressed", isPayer);
+      payerButton.onclick = () => {
+        expense.payer = isPayer ? null : person.id; // 再點一次就取消
         changed();
+        drawExpenses();
       };
-      label.append(" " + name);
-    });
 
-    select.value = expense.payer === null ? "" : expense.payer;
+      const isSharer = expense.sharers.includes(person.id);
+      const sharerButton = chip(sharerChips, shown, isSharer ? "tint" : "off", "button");
+      sharerButton.setAttribute("aria-pressed", isSharer);
+      sharerButton.onclick = () => {
+        // 有選就拿掉，沒選就加進去
+        if (isSharer) {
+          expense.sharers = expense.sharers.filter((id) => id !== person.id);
+        } else {
+          expense.sharers.push(person.id);
+        }
+        changed();
+        drawExpenses();
+      };
+    });
   });
 }
 
@@ -323,7 +519,7 @@ function drawAll() {
 // ===== 四、按鈕要做的事 =====
 
 function addPerson() {
-  data.people.push({ id: data.nextId, name: "" });
+  data.people.push({ id: data.nextId, name: "", color: unusedColor() });
   data.nextId += 1;
   changed();
   drawPeople();
@@ -353,7 +549,7 @@ function addExpense() {
     errorBox.textContent = "請先填至少兩個人的名字。";
     return;
   }
-  // 預設所有人都打勾
+  // 預設所有人都要分攤
   data.expenses.push({
     item: "",
     payer: null,
@@ -368,6 +564,7 @@ function addExpense() {
 function clearAll() {
   if (!confirm("所有名字和帳目都會刪除，無法復原。確定嗎？")) return;
   data = emptyData();
+  openPaletteId = null;
   changed();
   drawAll();
 }
@@ -387,7 +584,7 @@ function checkPeople() {
     if (people.some((other) => other.name === name)) {
       throw new Error(`「${name}」重複了，請用不同的名字。`);
     }
-    people.push({ id: person.id, name: name });
+    people.push({ id: person.id, name: name, color: person.color });
   });
   if (people.length < 2) throw new Error("請至少填兩個人的名字。");
   return people;
@@ -408,7 +605,7 @@ function checkExpenses() {
     if (!/^\d{1,9}$/.test(amountText) || Number(amountText) === 0) {
       throw new Error(`${place}的金額請填大於 0 的整數，最多 9 位數。`);
     }
-    if (expense.sharers.length === 0) throw new Error(`${place}還沒勾選幫誰付的。`);
+    if (expense.sharers.length === 0) throw new Error(`${place}還沒選幫誰付的。`);
 
     return {
       item: item || "未命名項目",
@@ -424,9 +621,29 @@ function format(number) {
   return number.toLocaleString("zh-TW");
 }
 
+// 畫一排「[A] 給 [B]　900 元」
+function addTransferLine(parent, t) {
+  const line = add(parent, "div");
+  line.className = "transfer";
+  chip(line, t.from, "solid");
+  add(line, "span", "給");
+  chip(line, t.to, "solid");
+  add(line, "span", `${format(t.amount)} 元`).className = "amount";
+}
+
+// 畫一排「項目 [誰付的]　金額」
+function addItemLine(parent, text, person, amount, className = "line") {
+  const line = add(parent, "div");
+  line.className = className;
+  add(line, "span", text);
+  if (person) chip(line, person, "tint");
+  add(line, "span", amount).className = "amount";
+}
+
 // 畫出計算結果：誰要給誰，以及每筆是哪些項目加減出來的
 function drawResult(transfers) {
   const box = add(resultBox, "section");
+  box.className = "panel";
   add(box, "h2", "計算結果");
 
   if (transfers.length === 0) {
@@ -434,64 +651,56 @@ function drawResult(transfers) {
     return;
   }
 
-  add(box, "h3", "誰要給誰");
-  const list = add(box, "ul");
-  for (const t of transfers) {
-    add(list, "li", `${t.from} 給 ${t.to} ${format(t.amount)} 元`);
-  }
+  for (const t of transfers) addTransferLine(box, t);
 
+  add(box, "h3", "每筆怎麼來");
   for (const t of transfers) {
-    add(box, "h3", `${t.from} 給 ${t.to} 的 ${format(t.amount)} 元怎麼來`).className = "pair";
-    const table = add(box, "table");
-    const head = add(table, "tr");
-    add(head, "th", "項目");
-    add(head, "th", "金額");
+    const card = add(box, "div");
+    card.className = "pair";
+    addTransferLine(card, t);
 
     for (const row of t.rows) {
-      const tr = add(table, "tr");
       if (row.amount > 0) {
-        add(tr, "td", `${row.item}（${t.to} 付）`);
-        add(tr, "td", format(row.amount));
+        addItemLine(card, row.item, t.to, format(row.amount));
       } else {
-        add(tr, "td", `扣除：${row.item}（${t.from} 付）`);
-        add(tr, "td", `−${format(-row.amount)}`);
+        addItemLine(card, `扣除：${row.item}`, t.from, `−${format(-row.amount)}`, "line minus");
       }
     }
-
-    const totalRow = add(table, "tr");
-    totalRow.className = "total";
-    add(totalRow, "td", "合計");
-    add(totalRow, "td", `${format(t.amount)} 元`);
+    addItemLine(card, "合計", null, `${format(t.amount)} 元`, "line total");
   }
 }
 
-// 畫出花費明細：所有項目，以及全部加起來的總花費
+// 畫出總花費明細：所有項目、誰付誰分攤，以及全部加起來的總花費
 function drawDetails(people, expenses) {
   const box = add(resultBox, "section");
-  add(box, "h2", "花費明細");
-
-  const table = add(box, "table");
-  const head = add(table, "tr");
-  add(head, "th", "項目");
-  add(head, "th", "金額");
+  box.className = "panel";
+  add(box, "h2", "總花費明細");
 
   let total = 0;
   for (const expense of expenses) {
     total += expense.amount;
-    const payer = people.find((person) => person.id === expense.payer);
-    const sharers = people.filter((person) => expense.sharers.includes(person.id));
-    const sharerNames = sharers.map((person) => person.name).join("、");
+    const detail = add(box, "div");
+    detail.className = "detail";
 
-    const row = add(table, "tr");
-    const itemCell = add(row, "td", expense.item);
-    add(itemCell, "div", `${payer.name} 付，${sharerNames} 分攤`).className = "small";
-    add(row, "td", `${format(expense.amount)} 元`);
+    const top = add(detail, "div");
+    top.className = "line";
+    add(top, "span", expense.item).className = "item-name";
+    add(top, "span", `${format(expense.amount)} 元`).className = "amount";
+
+    const payerLine = add(detail, "div");
+    payerLine.className = "line";
+    add(payerLine, "span", "付款").className = "label";
+    chip(payerLine, people.find((person) => person.id === expense.payer), "solid");
+
+    const sharerLine = add(detail, "div");
+    sharerLine.className = "line";
+    add(sharerLine, "span", "分攤").className = "label";
+    for (const person of people) {
+      if (expense.sharers.includes(person.id)) chip(sharerLine, person, "tint");
+    }
   }
 
-  const totalRow = add(table, "tr");
-  totalRow.className = "total";
-  add(totalRow, "td", "總花費");
-  add(totalRow, "td", `${format(total)} 元`);
+  addItemLine(box, "總花費", null, `${format(total)} 元`, "line total");
 }
 
 function calculate() {
